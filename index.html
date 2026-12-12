@@ -1642,6 +1642,20 @@ async function cloudSave(data){
  catch(e){console.warn('Cloud save failed:',e.message);}
  finally{cloudBusy=false;}
 }
+async function cloudDelete(worldId){
+  if(!supabase || !signedInUser) return;
+
+  const { error } = await supabase
+    .from('world_saves')
+    .delete()
+    .eq('user_id', signedInUser.id)
+    .eq('world_id', worldId);
+
+  if(error) {
+    console.error('Cloud deletion failed:', error.message);
+    throw error;
+  }
+}
 async function cloudLoad(){
  if(!supabase||!signedInUser)return;
  try{const {data,error}=await supabase.from('world_saves').select('world_data').eq('user_id',signedInUser.id);if(error)throw error;
@@ -1650,9 +1664,30 @@ async function cloudLoad(){
  }catch(e){toast('Cloud sync unavailable: '+e.message,4000)}
 }
 async function initAuth(){
- if(!supabase){updateAccountUI();return}
- const {data}=await supabase.auth.getSession();signedInUser=data.session?.user||null;updateAccountUI();if(signedInUser){await cloudLoad();for(const w of library.values())await cloudSave(w);}
- supabase.auth.onAuthStateChange((_event,session)=>{signedInUser=session?.user||null;updateAccountUI();if(signedInUser)setTimeout(async()=>{await cloudLoad();for(const w of library.values())await cloudSave(w)},0)});
+  if(!supabase){
+    updateAccountUI();
+    return;
+  }
+
+  const {data}=await supabase.auth.getSession();
+
+  signedInUser=data.session?.user||null;
+  updateAccountUI();
+
+  if(signedInUser){
+    await cloudLoad();
+  }
+
+  supabase.auth.onAuthStateChange((_event,session)=>{
+    signedInUser=session?.user||null;
+    updateAccountUI();
+
+    if(signedInUser){
+      setTimeout(async()=>{
+        await cloudLoad();
+      },0);
+    }
+  });
 }
 signInButton?.addEventListener('click',async()=>{if(!supabase){toast('Set your Supabase URL and anon key in the Vercel environment variables first.',4200);return}const {error}=await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin}});if(error)toast(error.message)});
 signOutButton?.addEventListener('click',async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error)toast(error.message)}});
@@ -2910,8 +2945,24 @@ function dispatch(a,v){
  case 'load':if(library.has(v))startWorld(library.get(v));break;
  case 'delete':deleteID=v;show('delete');break;
  case 'confirmDelete':
- library.delete(v);try{localStorage.removeItem(storageKey+v)}catch(e){}show('worlds');toast('World deleted.');break;
- case 'export':exportWorld(v);break;
+  (async()=>{
+    try{
+      await cloudDelete(v);
+
+      library.delete(v);
+
+      try{
+        localStorage.removeItem(storageKey+v);
+      }catch(e){}
+
+      show('worlds');
+      toast('World deleted.');
+    }catch(e){
+      console.error(e);
+      toast('Could not delete world from cloud. Please try again.');
+    }
+  })();
+  break;
  case 'import':$('importFile').click();break;
  case 'sound':
  soundOn=!soundOn;
