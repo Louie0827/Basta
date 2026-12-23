@@ -345,6 +345,8 @@ function resize(){
  const q=round(s);
  if(q>=1&&h/q>=334&&h/q<=416&&w/q>=293)s=q;
  s=max(.5,s);
+ // Closer mobile view, while retaining enough logical width for touch controls.
+ if(touch&&w>h)s*=1.5;
  W=canvas.width=round(w/s);H=canvas.height=round(h/s);scale=w/W;
  g.imageSmoothingEnabled=false;titleCache=null;
  if(p)snapCamera();
@@ -3078,7 +3080,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
  unlock();if(mode!=='play'||dialog)return;
  e.preventDefault();canvas.focus({preventScroll:true});
- if(e.pointerType==='touch'&&!touch){touch=true;navigation()}
+ if(e.pointerType==='touch'&&!touch){touch=true;resize();navigation()}
  const a=pointerPosition(e),h=findHit(a.x,a.y);
  try{canvas.setPointerCapture(e.pointerId)}catch(err){}
  cursor={...a,show:e.pointerType!=='touch'};
