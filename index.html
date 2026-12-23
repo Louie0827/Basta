@@ -346,7 +346,7 @@ function resize(){
  if(q>=1&&h/q>=334&&h/q<=416&&w/q>=293)s=q;
  s=max(.5,s);
  // Closer mobile view, while retaining enough logical width for touch controls.
- if(touch&&w>h)s*=1.5;
+ if(touch&&w>h)s*=2;
  W=canvas.width=round(w/s);H=canvas.height=round(h/s);scale=w/W;
  g.imageSmoothingEnabled=false;titleCache=null;
  if(p)snapCamera();
@@ -1862,7 +1862,7 @@ function newPlayer(x,y){
  return {x,y,vx:0,vy:0,hw:5.7,h:30,grounded:true,face:1,hp:100,energy:100,ifr:0,hurt:0,cool:0,regen:0,drink:0,step:0,walk:0,coyote:.12,extra:true,animTime:0,animMax:.2,aim:0,hand:'sword',climb:false,rest:0};
 }
 function clearInputs(){keys={};pointers.clear();pulse=null;jumpBuffer=0;mine=null;cursor.show=false}
-function camHeight(){return H*(H>W?.56:.65)}
+function camHeight(){return H*(touch?.48:H>W?.56:.65)}
 function snapCamera(){
  cam.x=clamp(p.x-W/2,0,max(0,NX*T-W));cam.y=clamp(p.y-camHeight(),0,max(0,NY*T-H));vx0=round(cam.x);vy0=round(cam.y);
 }
@@ -2528,6 +2528,7 @@ function renderLight(){
 }
 function targetBox(x,y,ok){
  const k=ok?'#a1ffab':'#ff837b';
+ if(touch){g.save();g.strokeStyle='#10192c';g.lineWidth=3;g.strokeRect(x,y,16,16);g.strokeStyle=k;g.lineWidth=1.5;g.strokeRect(x,y,16,16);g.restore()}
  for(const a of [-1,1])for(const b of [-1,1]){
  const xx=x+(a<0?0:15),yy=y+(b<0?0:15);
  L(g,xx,yy,xx-a*4,yy,k);L(g,xx,yy,xx,yy-b*4,k);
@@ -2536,6 +2537,7 @@ function targetBox(x,y,ok){
 function drawTarget(){
  if(dialog)return;
  let a=cursor;
+ if(touch&&placement[world.bar[world.sel]])a={x:p.x+p.face*34-vx0,y:p.y-12-vy0,show:true};
  for(const q of pointers.values())if(q.kind==='world')a=q;
  if((a.show||a.kind==='world')&&!hoverLabel){
  const wx=a.x+vx0,wy=a.y+vy0,tx=floor(wx/T),ty=floor(wy/T),id=a.mine?'pick':world.bar[world.sel],x=tx*T-vx0,y=ty*T-vy0;
@@ -2563,7 +2565,7 @@ function drawTarget(){
 }
 function hit(x,y,w,h,kind,value=null,label=''){hitAreas.push({x,y,w,h,kind,value,label})}
 function findHit(x,y){for(let i=hitAreas.length-1;i>=0;i--){const a=hitAreas[i];if(x>=a.x&&y>=a.y&&x<a.x+a.w&&y<a.y+a.h)return a}return null}
-function touchRadius(){return max(20,min(32,floor((W-48)/10),floor(H*.09)))}
+function touchRadius(){return max(13,min(27,floor((W-24)/11),floor(H*.13)))}
 function control(x,y,r,k){
  const active=held(k);g.save();g.globalAlpha=active?.98:.82;panelFrame(g,x-r,y-r,r*2,r*2,active?'#82603a':'#273d58',active?'#ffd66b':'#7594a9',active);
  const col=active?'#fff6aa':'#fff1cc';
@@ -2576,7 +2578,7 @@ function control(x,y,r,k){
  g.restore();hit(x-r-2,y-r-2,2*r+4,2*r+4,k);
 }
 function drawMinimap(){
- const mw=min(150, W*.27),mh=34,x=W-mw-10,y=H- (touch?max(116,2*touchRadius()+58):54);
+ const mw=min(touch?90:150, W*.22),mh=touch?20:34,x=W-mw-10,y=touch?48:H-54;
  K(g,x-2,y-2,mw+4,mh+4,2,'#101d31e8');K(g,x,y,mw,mh,1,'#27475a');
  // Compact terrain profile for the whole generated world.
  for(let i=0;i<mw;i++){const tx=round(i/(mw-1)*(NX-1)),top=round((heights[tx]/NY)*mh);R(g,x+i,y+top,1,mh-top,'#6e9b68');R(g,x+i,y+top,1,2,'#b6d58a')}
@@ -2633,7 +2635,7 @@ function drawHUD(){
  K(g,(W-w)/2,y,w,h,3,'#111e33dc');R(g,W/2-w/2+5,y,w-10,1,'#9db6c54d');
  txt(g,t,W/2,y+5,gold);if(sub)txt(g,sub,W/2,y+16,'#e0edee');g.restore();
  }
- const n=9,cell=min(31,floor((W-17)/n)),bw=cell*n+6,bx0=round((W-bw)/2),by=H-cell-(touch?max(58,2*touchRadius()+18):9);
+ const n=9,cell=touch?max(12,min(25,floor((W-8*touchRadius()-52)/n))):min(31,floor((W-17)/n)),bw=cell*n+6,bx0=round((W-bw)/2),by=H-cell-9;
  panelFrame(g,bx0,by,bw,cell+6,'#17253cec','#536f89');
  for(let i=0;i<n;i++){
  const x=bx0+4+i*cell,y=by+4,active=world.sel===i,id=world.bar[i],count=world.bag[id]||0;
@@ -2661,8 +2663,8 @@ function drawHUD(){
  }
  drawMinimap();
  if(touch){
- const r=touchRadius(),gap=9,edge=9,yy=H-r-edge,step=2*r+gap;
- control(edge+r,yy,r,'left');control(edge+r+step,yy,r,'right');control(edge+r+2*step,yy,r,'down');control(W-edge-r-step,yy,r,'use');control(W-edge-r,yy,r,'jump');
+ const r=touchRadius(),gap=6,edge=7,yy=H-r-edge,step=2*r+gap;
+ control(edge+r,yy,r,'left');control(edge+r+step,yy,r,'right');control(W-edge-r-step,yy,r,'use');control(W-edge-r,yy-step,r,'jump');control(W-edge-r,yy,r,'down');
  }
  if(saveFlash>0&&storageOK){g.globalAlpha=min(1,saveFlash*2);txt(g,'SAVED',W-9,by-12,'#a5efc6','right');g.globalAlpha=1}
 }
@@ -3101,8 +3103,8 @@ canvas.addEventListener('pointermove',e=>{
  cursor={...a,show:e.pointerType!=='touch',mine:(e.buttons&2)!==0};
  const q=pointers.get(e.pointerId);
  if(q?.kind==='world'){q.x=a.x;q.y=a.y;cursor.show=true}
- if(q&&['left','right','down'].includes(q.kind)){
- const h=findHit(a.x,a.y);if(h&&['left','right','down'].includes(h.kind))q.kind=h.kind;
+ if(q&&['left','right'].includes(q.kind)){
+ const h=findHit(a.x,a.y);if(h&&['left','right'].includes(h.kind))q.kind=h.kind;
  }
  canvas.style.cursor=mode==='play'&&findHit(a.x,a.y)?'pointer':mode==='play'?'crosshair':'default';
 });
